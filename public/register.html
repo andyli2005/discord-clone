@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="auth-container">
+    <div class="auth-box">
+      <h1>Create an account</h1>
+      <p class="subtitle">Sign up to get started</p>
+
+      <div id="error" class="error-message"></div>
+
+      <form id="register-form" autocomplete="off">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" minlength="1" maxlength="32" required>
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" minlength="1" required autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn btn-primary" id="submit-btn">Register</button>
+      </form>
+
+      <div class="divider"><span>OR</span></div>
+
+      <div class="oauth-buttons">
+        <button class="btn-oauth" onclick="oauthLogin('github')">Continue with GitHub</button>
+        <button class="btn-oauth" onclick="oauthLogin('google')">Continue with Google</button>
+        <button class="btn-oauth" onclick="oauthLogin('course-oidc')">Continue with Course Login</button>
+      </div>
+
+      <div class="auth-footer">
+        Already have an account? <a href="/login.html">Log in</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Redirect if already logged in
+    fetch("/api/auth/get-session", { credentials: "include" })
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.session) window.location.href = "/";
+      })
+      .catch(() => {});
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("submit-btn");
+      const error = document.getElementById("error");
+      btn.disabled = true;
+      error.classList.remove("visible");
+
+      const username = document.getElementById("username").value;
+
+      try {
+        const res = await fetch("/api/auth/sign-up/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            name: username,
+            username: username,
+            email: username + "@jada.local",
+            password: document.getElementById("password").value,
+          }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          if (data.code === "USER_ALREADY_EXISTS") {
+            error.textContent = "An account already exists with that email address.";
+          } else if (data.code === "USERNAME_IS_ALREADY_TAKEN") {
+            error.textContent = "That username is already taken. Please try another.";
+          } else {
+            error.textContent = data.message || "Registration failed";
+          }
+          error.classList.add("visible");
+          btn.disabled = false;
+          return;
+        }
+
+        window.location.href = "/";
+      } catch (err) {
+        error.textContent = "Something went wrong. Please try again.";
+        error.classList.add("visible");
+        btn.disabled = false;
+      }
+    });
+
+    async function oauthLogin(provider) {
+      const callbackURL = window.location.origin + "/oauth-callback.html";
+      const res = await fetch("/api/auth/sign-in/social", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ provider: provider, callbackURL: callbackURL }),
+      });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        document.getElementById("error").textContent = "OAuth sign-in failed";
+        document.getElementById("error").classList.add("visible");
+      }
+    }
+  </script>
+</body>
+</html>

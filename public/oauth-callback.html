@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Signing in...</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="auth-container">
+    <div class="auth-box">
+      <div id="loading">
+        <h1>Signing in...</h1>
+      </div>
+
+      <div id="choice-view" style="display:none">
+        <h1>Account created</h1>
+        <p class="subtitle">Your OAuth account was linked to a new account. You can also connect it to an existing account instead.</p>
+
+        <div id="error" class="error-message"></div>
+
+        <div class="form-group">
+          <label for="new-username">Username</label>
+          <input type="text" id="new-username" placeholder="Choose a username" maxlength="32" required>
+        </div>
+        <div class="form-group">
+          <label for="new-password">Set a password (optional, for direct login later)</label>
+          <input type="password" id="new-password" placeholder="Password (optional)">
+        </div>
+        <button class="btn btn-primary" id="continue-btn" onclick="continueAsNew()" style="width:100%;margin-bottom:12px">
+          Continue as new account
+        </button>
+
+        <div class="divider"><span>OR</span></div>
+
+        <p style="color:#b5bac1;font-size:14px;margin-bottom:16px;text-align:center">
+          Connect to an existing account
+        </p>
+
+        <form id="link-form">
+          <div class="form-group">
+            <label for="link-username">Username</label>
+            <input type="text" id="link-username" name="username" required>
+          </div>
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" required>
+          </div>
+          <button type="submit" class="btn btn-primary" id="link-btn" style="width:100%">
+            Connect to existing account
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function init() {
+      // Check if we have a session
+      let session;
+      try {
+        const res = await fetch("/api/auth/get-session", { credentials: "include" });
+        const data = await res.json();
+        if (!data || !data.session) {
+          window.location.href = "/login.html";
+          return;
+        }
+        session = data;
+      } catch {
+        window.location.href = "/login.html";
+        return;
+      }
+
+      // Check if this is a freshly-created OAuth user
+      try {
+        const res = await fetch("/api/auth/is-new-oauth-user", { credentials: "include" });
+        const data = await res.json();
+        if (data.isNew) {
+          document.getElementById("loading").style.display = "none";
+          document.getElementById("choice-view").style.display = "block";
+        } else {
+          window.location.href = "/";
+        }
+      } catch {
+        window.location.href = "/";
+      }
+    }
+
+    async function continueAsNew() {
+      var btn = document.getElementById("continue-btn");
+      var error = document.getElementById("error");
+      var username = document.getElementById("new-username").value.trim();
+      var pw = document.getElementById("new-password").value;
+
+      if (!username) {
+        error.textContent = "Please choose a username.";
+        error.classList.add("visible");
+        return;
+      }
+
+      btn.disabled = true;
+      error.classList.remove("visible");
+
+      // Set username
+      var usernameRes = await fetch("/api/auth/update-user", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ username: username, name: username, displayUsername: username }),
+      });
+      if (!usernameRes.ok) {
+        var usernameData = await usernameRes.json();
+        error.textContent = usernameData?.message || "That username is already taken.";
+        error.classList.add("visible");
+        btn.disabled = false;
+        return;
+      }
+
+      // Optionally set password
+      if (pw) {
+        try {
+          await fetch("/api/auth/set-password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ newPassword: pw }),
+          });
+        } catch {}
+      }
+
+      window.location.href = "/";
+    }
+
+    document.getElementById("link-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("link-btn");
+      const error = document.getElementById("error");
+      btn.disabled = true;
+      error.classList.remove("visible");
+
+      try {
+        const res = await fetch("/api/auth/merge-account", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            username: document.getElementById("link-username").value,
+            password: document.getElementById("password").value,
+          }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          error.textContent = data.error || "Failed to link account";
+          error.classList.add("visible");
+          btn.disabled = false;
+          return;
+        }
+
+        window.location.href = "/";
+      } catch {
+        error.textContent = "Something went wrong. Please try again.";
+        error.classList.add("visible");
+        btn.disabled = false;
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

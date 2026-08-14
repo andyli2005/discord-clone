@@ -1,0 +1,115 @@
+config:
+  target: "{{ $processEnvironment.TARGET_URL }}"
+  processor: "./processor.cjs"
+  payload:
+    path: "./data/users.csv"
+    fields:
+      - email
+      - password
+      - userId
+      - communityId
+      - channelId
+    order: random
+    skipHeader: true
+  phases:
+    - name: ramp-up
+      duration: 120
+      arrivalRate: 5
+      rampTo: 30
+    - name: soak
+      duration: 1800
+      arrivalRate: 30
+    - name: ramp-down
+      duration: 60
+      arrivalRate: 30
+      rampTo: 2
+  plugins:
+    metrics-by-endpoint:
+      useOnlyRequestNames: false
+  http:
+    timeout: 15
+    extendedMetrics: true
+# ensure:
+#   thresholds:
+#     - http.response_time.p95: 500
+#     - ws.message.delivery_ms.p95: 2000
+#   conditions:
+#     - expression: vusers.failed == 0
+
+scenarios:
+  - name: messaging
+    weight: 60
+    engine: http
+    beforeScenario:
+      - signInAndCapture
+      - openSocket
+      - waitForReady
+    afterScenario:
+      - closeSocket
+    flow:
+      - loop:
+          - function: sendMessageAndAwaitDelivery
+          - think: 2
+        count: 5
+
+  - name: presence
+    weight: 15
+    engine: http
+    beforeScenario:
+      - signInAndCapture
+      - openSocket
+      - waitForReady
+    afterScenario:
+      - closeSocket
+    flow:
+      - function: presenceBurst
+
+  - name: search
+    weight: 15
+    engine: http
+    beforeScenario:
+      - signInAndCapture
+    flow:
+      - loop:
+          - get:
+              url: "/api/search?q=load&communityId={{ communityId }}"
+              headers:
+                Cookie: "{{ cookieHeader }}"
+          - think: 1
+          - get:
+              url: "/api/search?q=test&communityId={{ communityId }}"
+              headers:
+                Cookie: "{{ cookieHeader }}"
+          - think: 1
+        count: 3
+
+  - name: crud
+    weight: 10
+    engine: http
+    beforeScenario:
+      - signInAndCapture
+    flow:
+      - get:
+          url: "/api/communities"
+          headers:
+            Cookie: "{{ cookieHeader }}"
+      - think: 1
+      - get:
+          url: "/api/communities/{{ communityId }}/channels"
+          headers:
+            Cookie: "{{ cookieHeader }}"
+      - think: 1
+      - get:
+          url: "/api/channels/{{ channelId }}/messages?limit=20"
+          headers:
+            Cookie: "{{ cookieHeader }}"
+      - think: 1
+      - get:
+          url: "/api/unread"
+          headers:
+            Cookie: "{{ cookieHeader }}"
+      - think: 1
+      - get:
+          url: "/api/profile"
+          headers:
+            Cookie: "{{ cookieHeader }}"

@@ -1,0 +1,44 @@
+# Local development overrides for docker-compose.yml.
+#
+# Apply with the explicit -f flag. The file name is NOT docker-compose.override.yml
+# on purpose — that name is auto-loaded by Docker Compose and would silently override
+# production settings if this file ever ended up on the production VM.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
+#
+# Scales the DB down and disables the observability stack so the system runs
+# comfortably on a typical dev laptop (16-32 GB RAM).
+
+services:
+  db:
+    shm_size: "1gb"
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=512MB"
+      - "-c"
+      - "effective_cache_size=2GB"
+      - "-c"
+      - "work_mem=8MB"
+      - "-c"
+      - "maintenance_work_mem=128MB"
+      - "-c"
+      - "max_connections=200"
+      - "-c"
+      - "synchronous_commit=off"
+      - "-c"
+      - "checkpoint_timeout=5min"
+      - "-c"
+      - "checkpoint_completion_target=0.9"
+
+  # Disable observability stack locally — not needed for dev.
+  # Override with `--profile obs` to start them if you want.
+  loki:
+    profiles: ["obs"]
+  alloy:
+    profiles: ["obs"]
+  grafana:
+    profiles: ["obs"]
+  prometheus:
+    profiles: ["obs"]

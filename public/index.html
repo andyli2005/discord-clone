@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jada</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="sidebar">
+      <div class="sidebar-header">Jada</div>
+
+      <div class="sidebar-section-title">
+        Communities
+        <span class="sidebar-action" onclick="showModal('create-community')">+</span>
+      </div>
+      <div id="community-list" class="channel-list"></div>
+
+      <div class="sidebar-section-title">
+        Direct Messages
+        <span class="sidebar-action" onclick="showModal('create-dm')">+</span>
+      </div>
+      <div id="dm-list" class="channel-list"></div>
+
+      <div class="user-bar">
+        <div class="presence-dot offline" id="user-presence" style="visibility:hidden;"></div>
+        <span id="user-name" style="visibility:hidden;"></span>
+        <span class="channel-gear" style="opacity:1; cursor:pointer;" onclick="showModal('profile')">&#9881;</span>
+      </div>
+    </div>
+
+    <div class="main-content">
+      <div class="content-header">
+        <span id="content-title"></span>
+        <div class="search-header" id="search-header" style="display:none;">
+          <div class="search-input-wrapper">
+            <input type="text" id="search-query" class="search-input" placeholder="Search messages...">
+            <span id="search-clear" onclick="clearSearch()" style="display:none; cursor:pointer; color:#949ba4; font-size:18px; position:absolute; right:26px;" title="Clear search">&times;</span>
+            <div class="search-filter-toggle" onclick="toggleFilters()" title="Filters">&#9660;</div>
+          </div>
+          <button class="btn btn-primary search-btn" onclick="runSearch()">Search</button>
+        </div>
+        <div id="conversation-actions" style="display:none; align-items:center; gap:8px; margin-left:auto;">
+          <button id="btn-invite" class="header-action-btn" onclick="openInviteModal()" style="display:none;">Invite</button>
+          <button id="btn-leave" class="header-action-btn" onclick="leaveConversation()">Leave</button>
+        </div>
+      </div>
+
+      <div id="search-filters" class="search-filters" style="display:none;">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label for="search-author">Author</label>
+          <input type="text" id="search-author" placeholder="Username (optional)">
+        </div>
+        <div class="form-group" style="margin-bottom:8px; display:flex; gap:8px;">
+          <div style="flex:1;">
+            <label for="search-after">After</label>
+            <input type="date" id="search-after">
+          </div>
+          <div style="flex:1;">
+            <label for="search-before">Before</label>
+            <input type="date" id="search-before">
+          </div>
+        </div>
+      </div>
+
+      <div class="message-list" id="message-list">
+        <p style="color: #949ba4; text-align: center; margin-top: 40vh;">Select a channel or conversation to start messaging</p>
+      </div>
+<div class="message-input-container" id="message-input-container" style="display:none;">
+        <div class="message-bar">
+          <label for="file-input" class="attach-btn" title="Attach images (max 4)">+</label>
+          <input type="file" id="file-input" accept="image/*" multiple style="display:none;" onchange="updateAttachments()">
+          <input type="text" class="message-input" id="message-input" placeholder="Type a message...">
+        </div>
+        <div id="attachment-preview" class="attachment-preview"></div>
+      </div>
+    </div>
+
+    <div class="member-sidebar" id="member-sidebar" style="display:none;">
+      <div class="member-sidebar-header" id="member-sidebar-header">Members</div>
+      <div class="member-list" id="member-list"></div>
+      <div id="search-results" class="search-results" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Modals -->
+  <div id="modal-overlay" class="modal-overlay" onclick="hideModal()" style="display:none;">
+    <div class="modal" onclick="event.stopPropagation()">
+      <span class="modal-close" onclick="hideModal()">&times;</span>
+
+      <div id="modal-create-community" class="modal-content" style="display:none;">
+        <h2>Create Community</h2>
+        <div class="form-group">
+          <label for="community-name">Community Name</label>
+          <input type="text" id="community-name" placeholder="My Community">
+        </div>
+        <button class="btn btn-primary" onclick="createCommunity()">Create</button>
+
+        <div class="divider"><span>OR</span></div>
+
+        <h2>Join Existing</h2>
+        <div class="form-group">
+          <label for="community-id">Community ID</label>
+          <input type="text" id="community-id" placeholder="Paste community ID">
+        </div>
+        <button class="btn btn-primary" onclick="joinCommunity()">Join</button>
+
+        <div class="divider"><span>OR</span></div>
+
+        <h2>Search Communities</h2>
+        <div class="form-group">
+          <label for="community-search">Search by name</label>
+          <input type="text" id="community-search" placeholder="Type a community name..." oninput="searchCommunities()">
+        </div>
+        <div id="community-search-results"></div>
+      </div>
+
+      <div id="modal-create-channel" class="modal-content" style="display:none;">
+        <h2>Create Channel</h2>
+        <div class="form-group">
+          <label for="channel-name">Channel Name</label>
+          <input type="text" id="channel-name" placeholder="Type a channel name...">
+        </div>
+        <div class="form-group">
+          <label>
+            <input type="checkbox" id="channel-private"> Private channel
+          </label>
+        </div>
+        <button class="btn btn-primary" onclick="createChannel()">Create</button>
+      </div>
+
+      <div id="modal-create-dm" class="modal-content" style="display:none;">
+        <h2>New Conversation</h2>
+        <div class="form-group">
+          <label for="dm-username-search">Add users by username</label>
+          <form autocomplete="off">
+            <input type="text" id="dm-username-search" name="dmUsernameLookup" placeholder="Type a username and press Enter..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchUsers();}" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </form>
+          <div id="dm-search-results" style="margin-top:8px;"></div>
+        </div>
+        <div class="form-group">
+          <label>Selected users:</label>
+          <div id="dm-selected-users" style="color:#949ba4; font-size:14px; font-style:italic;">No users selected</div>
+        </div>
+        <div class="form-group">
+          <label><input type="checkbox" id="dm-is-group"> Create as group conversation</label>
+        </div>
+        <button class="btn btn-primary" onclick="createConversation()">Create</button>
+      </div>
+
+      <!-- Profile Settings -->
+      <div id="modal-profile" class="modal-content" style="display:none;">
+        <div class="profile-layout">
+          <div class="profile-nav">
+            <div class="profile-nav-item active" onclick="switchProfileTab('profile')">Profile</div>
+            <div class="profile-nav-item" onclick="switchProfileTab('status')">Status</div>
+            <div class="profile-nav-item" onclick="switchProfileTab('account')">Account</div>
+          </div>
+          <div class="profile-body">
+
+            <!-- Profile Tab -->
+            <div id="profile-tab-profile" class="profile-section active">
+              <h2>Profile</h2>
+              <div class="form-group">
+                <label for="profile-display-name">Display Name</label>
+                <input type="text" id="profile-display-name" placeholder="Your display name">
+              </div>
+              <div class="form-group">
+                <label for="profile-avatar-file">Avatar Image</label>
+                <input type="file" id="profile-avatar-file" accept="image/jpeg,image/png,image/gif,image/webp" onchange="previewSelectedAvatar()">
+                <span style="color:#949ba4; font-size:11px; display:block; margin-top:4px;">Max file size: 512 KB</span>
+                <span style="color:#949ba4; font-size:11px; display:block;">Supported formats: .jpeg, .png, .gif, .webp</span>
+                <div id="avatar-error" style="color:#d83c3e; font-size:13px; margin-top:4px; display:none;"></div>
+              </div>
+              <div id="profile-avatar-preview" style="text-align:center;"></div>
+              <button class="btn" onclick="removeAvatar()" id="btn-remove-avatar" style="display:none; background:#d83c3e; color:#fff; margin-top:16px;">Remove Avatar</button>
+              <div style="border-top: 1px solid #3f4147; margin: 16px 0;"></div>
+              <button class="btn btn-primary" onclick="saveProfileChanges()">Save Changes</button>
+              <div id="profile-save-status" style="font-size:13px; margin-top:8px;"></div>
+            </div>
+
+            <!-- Status Tab -->
+            <div id="profile-tab-status" class="profile-section">
+              <h2>Status</h2>
+              <div class="form-group">
+                <label>
+                  <input type="checkbox" id="profile-away" onchange="toggleAwayMessage()"> Set as Away
+                </label>
+              </div>
+              <div class="form-group" id="away-message-group" style="display:none;">
+                <label for="profile-away-message">Away Message</label>
+                <input type="text" id="profile-away-message" placeholder="Be back soon...">
+              </div>
+              <button class="btn btn-primary" onclick="saveAwayStatus()">Save Changes</button>
+              <div id="status-save-status" style="font-size:13px; margin-top:8px;"></div>
+            </div>
+
+            <!-- Account Tab -->
+            <div id="profile-tab-account" class="profile-section">
+              <h2>Account</h2>
+              <div style="margin-bottom:20px;">
+                <div style="color:#b5bac1; font-size:13px; margin-bottom:8px;">Connected login methods</div>
+                <div id="account-linked-providers"></div>
+              </div>
+              <div style="margin-bottom:20px;">
+                <label for="account-password" id="account-password-label" style="display:block; color:#b5bac1; font-size:13px; margin-bottom:6px;">Set Password</label>
+                <input type="password" id="account-password" placeholder="New password" style="width:100%; padding:10px 12px;" autocomplete="new-password">
+                <button class="btn btn-primary" onclick="saveAccountPassword()" style="margin-top:8px; width:100%;">Save Changes</button>
+                <div id="account-password-status" style="font-size:13px; margin-top:4px;"></div>
+              </div>
+              <div>
+                <div style="color:#b5bac1; font-size:13px; margin-bottom:8px;">Link additional login methods</div>
+                <div id="account-link-buttons"></div>
+              </div>
+              <div style="border-top: 1px solid #3f4147; margin: 16px 0;"></div>
+              <button class="btn" id="logout-btn" style="background:#d83c3e; color:#fff;">Logout</button>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <div id="modal-invite-conversation" class="modal-content" style="display:none;">
+        <h2>Invite to Conversation</h2>
+        <div class="form-group">
+          <label for="invite-search">Add users by username</label>
+          <form autocomplete="off">
+            <input type="text" id="invite-search" name="inviteLookup" placeholder="Type a username and press Enter..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchUsersForInvite();}" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </form>
+          <div id="invite-search-results" style="margin-top:8px;"></div>
+        </div>
+        <div class="form-group">
+          <label>Selected users:</label>
+          <div id="invite-selected" style="color:#dbdee1; font-size:14px;">None</div>
+        </div>
+        <button class="btn btn-primary" onclick="confirmInvite()">Invite</button>
+      </div>
+
+      <div id="modal-community-settings" class="modal-content" style="display:none;">
+        <h2 id="community-settings-title"></h2>
+        <div id="community-owner-actions">
+          <div class="form-group">
+            <label for="community-settings-name">Rename</label>
+            <input type="text" id="community-settings-name" placeholder="Community name">
+          </div>
+          <div style="border-top: 1px solid #3f4147; margin: 16px 0;"></div>
+          <h3 style="color:#f2f3f5; font-size:16px; margin-bottom:12px;">Members</h3>
+          <div id="community-member-list" style="max-height:200px; overflow-y:auto; margin-bottom:12px;"></div>
+          <div style="border-top: 1px solid #3f4147; margin: 16px 0;"></div>
+          <button class="btn btn-primary" onclick="saveCommunityChanges()">Save Changes</button>
+          <div style="border-top: 1px solid #3f4147; margin: 16px 0;"></div>
+          <button class="btn btn-danger" onclick="deleteCommunity()">Delete Community</button>
+        </div>
+        <button class="btn" onclick="leaveCommunity()" id="btn-leave-community" style="background:#d83c3e; color:#fff;">Leave Community</button>
+      </div>
+
+      <div id="modal-group-settings" class="modal-content" style="display:none;">
+        <h2 id="group-settings-title">Group Settings</h2>
+        <div class="form-group">
+          <label for="group-name-input">Group name</label>
+          <input type="text" id="group-name-input" placeholder="Group name">
+        </div>
+        <div style="border-top: 1px solid #3f4147; margin: 16px 0;"></div>
+        <div class="form-group">
+          <label for="group-invite-search">Add users by username</label>
+          <form autocomplete="off">
+            <input type="text" id="group-invite-search" name="groupInviteLookup" placeholder="Type a username and press Enter..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchUsersForGroupInvite();}" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </form>
+          <div id="group-invite-results" style="margin-top:8px;"></div>
+        </div>
+        <div class="form-group">
+          <label>Selected:</label>
+          <div id="group-invite-selected" style="color:#949ba4; font-size:14px; font-style:italic;">No users selected</div>
+        </div>
+        <div style="border-top: 1px solid #3f4147; margin: 16px 0;"></div>
+        <button class="btn btn-primary" onclick="saveGroupChanges()">Save Changes</button>
+        <div style="border-top: 1px solid #3f4147; margin: 16px 0;"></div>
+        <button class="btn" onclick="leaveGroupFromSettings()" style="background:#d83c3e; color:#fff;">Leave Group</button>
+      </div>
+
+      <div id="modal-channel-settings" class="modal-content" style="display:none;">
+        <h2 id="channel-settings-title"></h2>
+        <div class="form-group">
+          <label for="channel-settings-name">Rename</label>
+          <input type="text" id="channel-settings-name" placeholder="Channel name">
+        </div>
+        <div style="border-top: 1px solid #3f4147; margin: 12px 0;"></div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;">
+            <input type="checkbox" id="channel-settings-private" onchange="toggleAddMemberSection()"> Private channel
+          </label>
+        </div>
+        <div id="channel-settings-add-member" style="display:none;">
+          <div style="border-top: 1px solid #3f4147; margin: 12px 0;"></div>
+          <h3 style="color:#f2f3f5;font-size:16px;margin-bottom:12px;">Add Members</h3>
+          <div class="form-group">
+            <form autocomplete="off">
+              <input type="text" id="add-member-search" name="addMemberLookup" placeholder="Type a username and press Enter..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchUsersForAddMember();}" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </form>
+            <div id="add-member-results" style="margin-top:8px;"></div>
+          </div>
+          <div class="form-group">
+            <label>Selected:</label>
+            <div id="add-member-selected" style="color:#dbdee1; font-size:14px;">No users selected</div>
+          </div>
+        </div>
+        <div style="border-top: 1px solid #3f4147; margin: 16px 0;"></div>
+        <button class="btn btn-primary" onclick="saveChannelChanges()">Save Changes</button>
+        <div style="border-top: 1px solid #3f4147; margin: 16px 0;"></div>
+        <button class="btn btn-danger" onclick="deleteChannel()">Delete Channel</button>
+      </div>
+
+      <div id="modal-error" class="error-message" style="margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

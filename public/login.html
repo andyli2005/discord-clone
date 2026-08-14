@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="auth-container">
+    <div class="auth-box">
+      <h1>Sign In</h1>
+      <p class="subtitle">Log in to your account</p>
+
+      <div id="error" class="error-message"></div>
+
+      <form id="login-form" autocomplete="off">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required autocomplete="nope">
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn btn-primary" id="submit-btn">Log In</button>
+      </form>
+
+      <div class="divider"><span>OR</span></div>
+
+      <div class="oauth-buttons">
+        <button class="btn-oauth" onclick="oauthLogin('github')">Continue with GitHub</button>
+        <button class="btn-oauth" onclick="oauthLogin('google')">Continue with Google</button>
+        <button class="btn-oauth" onclick="oauthLogin('course-oidc')">Continue with Course Login</button>
+      </div>
+
+      <div class="auth-footer">
+        Don't have an account? <a href="/register.html">Register</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Redirect if already logged in
+    fetch("/api/auth/get-session", { credentials: "include" })
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.session) window.location.href = "/";
+      })
+      .catch(() => {});
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("submit-btn");
+      const error = document.getElementById("error");
+      btn.disabled = true;
+      error.classList.remove("visible");
+
+      try {
+        const res = await fetch("/api/auth/sign-in/username", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            username: document.getElementById("username").value,
+            password: document.getElementById("password").value,
+          }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          error.textContent = data.message || "Invalid username or password";
+          error.classList.add("visible");
+          btn.disabled = false;
+          return;
+        }
+
+        window.location.href = "/";
+      } catch (err) {
+        error.textContent = "Something went wrong. Please try again.";
+        error.classList.add("visible");
+        btn.disabled = false;
+      }
+    });
+
+    async function oauthLogin(provider) {
+      const callbackURL = window.location.origin + "/oauth-callback.html";
+      const res = await fetch("/api/auth/sign-in/social", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ provider: provider, callbackURL: callbackURL }),
+      });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        document.getElementById("error").textContent = "OAuth sign-in failed";
+        document.getElementById("error").classList.add("visible");
+      }
+    }
+  </script>
+</body>
+</html>
